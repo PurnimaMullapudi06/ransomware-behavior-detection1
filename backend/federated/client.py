@@ -6,13 +6,20 @@ Guarantees privacy: Raw APKs and datasets remain strictly localized on the clien
 
 from typing import List, Dict, Tuple, Any
 import numpy as np
-import flwr as flwr
-from flwr.common import NDArrays, Scalar
+try:
+    import flwr as flwr
+    from flwr.common import NDArrays, Scalar
+    _NumPyClientBase = flwr.client.NumPyClient
+except ImportError:
+    NDArrays = List[np.ndarray]
+    Scalar = Any
+    class _NumPyClientBase:
+        pass
 
 from app.ml.classifier import RansomwareDetectionMLP, train_local_model, evaluate_nn_model
 from datasets.dataset_loader import load_marketplace_client_data
 
-class MarketplaceFlowerClient(flwr.client.NumPyClient):
+class MarketplaceFlowerClient(_NumPyClientBase):
     """
     Simulates an individual Android Application Marketplace participating in Federated Learning.
     Each client owns a local, isolated dataset representing its private store catalog.

@@ -54,10 +54,7 @@ export default function LoginPage({ onLoginSuccess }) {
         onLoginSuccess(res.user);
       })
       .catch((err) => {
-        // Fallback demo session if offline
-        const mockUser = { username: roleUser, role: 'Security Analyst', organization: roleOrg };
-        setCurrentUser(mockUser);
-        onLoginSuccess(mockUser);
+        setError(err.message || 'Authentication failed. Please ensure the backend server is running.');
       })
       .finally(() => setLoading(false));
   };

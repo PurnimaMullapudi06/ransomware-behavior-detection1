@@ -237,51 +237,51 @@ export default function FederatedLearningPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-          {(clients.length > 0 ? clients : [
-            { client_id: 'client_1', name: 'Marketplace A', organization: 'Global App Store', dataset_size: 1250, benign_count: 650, ransomware_count: 300, distribution_type: 'IID', status: 'Active', last_accuracy: 0.884, last_loss: 0.32 },
-            { client_id: 'client_2', name: 'Marketplace B', organization: 'APAC Hub - Asia', dataset_size: 980, benign_count: 320, ransomware_count: 480, distribution_type: 'Non-IID', status: 'Active', last_accuracy: 0.862, last_loss: 0.38 },
-            { client_id: 'client_3', name: 'Marketplace C', organization: 'Enterprise Verified', dataset_size: 1120, benign_count: 820, ransomware_count: 120, distribution_type: 'Non-IID', status: 'Active', last_accuracy: 0.895, last_loss: 0.29 },
-            { client_id: 'client_4', name: 'Marketplace D', organization: 'Dev Community Store', dataset_size: 850, benign_count: 300, ransomware_count: 250, distribution_type: 'IID', status: 'Active', last_accuracy: 0.851, last_loss: 0.41 },
-            { client_id: 'client_5', name: 'Marketplace E', organization: 'Open Mobile OS Store', dataset_size: 1040, benign_count: 600, ransomware_count: 220, distribution_type: 'IID', status: 'Active', last_accuracy: 0.878, last_loss: 0.35 }
-          ]).map((client) => (
-            <div key={client.client_id} className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3 hover:border-blue-300 transition">
-              <div>
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-bold text-slate-900 truncate">{client.name}</span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                    client.status === 'Training' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  }`}>
-                    {client.status}
-                  </span>
+          {clients.length > 0 ? (
+            clients.map((client) => (
+              <div key={client.client_id} className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3 hover:border-blue-300 transition">
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <span className="font-bold text-slate-900 truncate">{client.name}</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
+                      client.status === 'Training' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    }`}>
+                      {client.status}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 truncate">{client.organization}</div>
                 </div>
-                <div className="text-[10px] text-slate-500 truncate">{client.organization}</div>
-              </div>
 
-              <div className="space-y-1.5 text-[11px] pt-2 border-t border-slate-200">
-                <div className="flex justify-between text-slate-700">
-                  <span className="text-slate-500">Private Dataset:</span>
-                  <span className="font-mono font-bold text-slate-900">{client.dataset_size} APKs</span>
+                <div className="space-y-1.5 text-[11px] pt-2 border-t border-slate-200">
+                  <div className="flex justify-between text-slate-700">
+                    <span className="text-slate-500">Private Dataset:</span>
+                    <span className="font-mono font-bold text-slate-900">{client.dataset_size} APKs</span>
+                  </div>
+                  <div className="flex justify-between text-slate-700">
+                    <span className="text-slate-500">Ransomware Ratio:</span>
+                    <span className="font-mono text-red-600 font-bold">
+                      {client.dataset_size > 0 ? Math.round((client.ransomware_count / client.dataset_size) * 100) : 0}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-700">
+                    <span className="text-slate-500">Local Accuracy:</span>
+                    <span className="font-mono text-blue-700 font-bold">
+                      {Math.round((client.last_accuracy || 0) * 1000) / 10}%
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between text-slate-700">
-                  <span className="text-slate-500">Ransomware Ratio:</span>
-                  <span className="font-mono text-red-600 font-bold">
-                    {Math.round((client.ransomware_count / client.dataset_size) * 100)}%
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-700">
-                  <span className="text-slate-500">Local Accuracy:</span>
-                  <span className="font-mono text-blue-700 font-bold">
-                    {Math.round((client.last_accuracy || 0.85) * 1000) / 10}%
-                  </span>
-                </div>
-              </div>
 
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
-                <span>Distribution:</span>
-                <span className="font-mono font-bold text-blue-600">{client.distribution_type}</span>
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
+                  <span>Distribution:</span>
+                  <span className="font-mono font-bold text-blue-600">{client.distribution_type}</span>
+                </div>
               </div>
+            ))
+          ) : (
+            <div className="col-span-full bg-white border border-slate-200 p-6 rounded-xl text-center text-xs text-slate-500">
+              No marketplace client nodes loaded from the backend yet.
             </div>
-          ))}
+          )}
         </div>
       </div>
 

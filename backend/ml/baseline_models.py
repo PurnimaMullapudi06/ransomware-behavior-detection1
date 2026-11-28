@@ -7,11 +7,15 @@ Includes automated training, metric evaluation, model persistence, and database 
 import os
 from pathlib import Path
 from typing import Dict, Any
-import joblib
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier, ExtraTreesClassifier
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.svm import SVC
+try:
+    import joblib
+    from sklearn.ensemble import RandomForestClassifier, ExtraTreesClassifier
+    from sklearn.tree import DecisionTreeClassifier
+    from sklearn.svm import SVC
+    SKLEARN_AVAILABLE = True
+except ImportError:
+    SKLEARN_AVAILABLE = False
 
 from app.core.config import settings
 from app.ml.evaluation import evaluate_predictions
@@ -21,6 +25,8 @@ from app.models.db_models import ModelPerformanceRecord
 
 def get_models() -> Dict[str, Any]:
     """Returns initialized scikit-learn baseline model instances."""
+    if not SKLEARN_AVAILABLE:
+        raise RuntimeError("scikit-learn is not installed in this lightweight serverless environment.")
     return {
         "Random Forest": RandomForestClassifier(
             n_estimators=100,

@@ -6,7 +6,11 @@ Manages global model state, parameter distribution, and evaluation against held-
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import numpy as np
-import torch
+try:
+    import torch
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
 
 from app.core.config import settings
 from app.ml.classifier import RansomwareDetectionMLP, evaluate_nn_model
@@ -43,11 +47,15 @@ class FederatedServer:
         pt_file = target_dir / (filename or f"global_fedavg_round_{round_num}.pt")
         latest_file = target_dir / "global_fedavg_model.pt"
 
-        torch.save(self.global_model.state_dict(), pt_file)
-        torch.save(self.global_model.state_dict(), latest_file)
+        if TORCH_AVAILABLE:
+            torch.save(self.global_model.state_dict(), pt_file)
+            torch.save(self.global_model.state_dict(), latest_file)
+        else:
+            np.savez(str(pt_file) + ".npz", *self.global_model.get_weights())
+            np.savez(str(latest_file) + ".npz", *self.global_model.get_weights())
 
     def load_checkpoint(self, filepath: Path):
         """Loads a pre-trained global model checkpoint from disk."""
-        if filepath.exists():
+        if filepath.exists() and TORCH_AVAILABLE:
             state = torch.load(filepath)
             self.global_model.load_state_dict(state)

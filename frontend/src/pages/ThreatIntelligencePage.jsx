@@ -165,28 +165,36 @@ export default function ThreatIntelligencePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-mono">
-              {threats.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50 transition text-slate-700">
-                  <td className="py-3 px-4 font-bold text-blue-600">{t.threat_id}</td>
-                  <td className="py-3 px-4 font-sans font-bold text-slate-900">{t.malware_name}</td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded text-[10px] bg-red-50 text-red-700 border border-red-200 font-semibold">
-                      {t.threat_category}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 max-w-xs truncate text-[11px] text-slate-600 font-mono" title={t.indicator_value}>
-                    {t.indicator_value}
-                  </td>
-                  <td className="py-3 px-4 text-blue-700 font-medium">{t.reporting_client}</td>
-                  <td className="py-3 px-4 font-bold text-red-600">{t.risk_score} / 100</td>
-                  <td className="py-3 px-4 font-sans">
-                    <span className="flex items-center gap-1 text-[11px] text-emerald-700 font-semibold">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      Verified
-                    </span>
+              {threats.length > 0 ? (
+                threats.map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50 transition text-slate-700">
+                    <td className="py-3 px-4 font-bold text-blue-600">{t.threat_id}</td>
+                    <td className="py-3 px-4 font-sans font-bold text-slate-900">{t.malware_name}</td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded text-[10px] bg-red-50 text-red-700 border border-red-200 font-semibold">
+                        {t.threat_category}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 max-w-xs truncate text-[11px] text-slate-600 font-mono" title={t.indicator_value}>
+                      {t.indicator_value}
+                    </td>
+                    <td className="py-3 px-4 text-blue-700 font-medium">{t.reporting_client}</td>
+                    <td className="py-3 px-4 font-bold text-red-600">{t.risk_score} / 100</td>
+                    <td className="py-3 px-4 font-sans">
+                      <span className="flex items-center gap-1 text-[11px] text-emerald-700 font-semibold">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        {t.validated ? 'Verified' : 'Pending'}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="7" className="py-8 text-center text-slate-500 font-sans">
+                    {loading ? 'Loading threat intelligence feed...' : 'No threat intelligence records match the selected filters.'}
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>

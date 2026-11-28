@@ -7,9 +7,14 @@ Generates:
 """
 
 import os
+import csv
 import random
 import numpy as np
-import pandas as pd
+try:
+    import pandas as pd
+    PANDAS_AVAILABLE = True
+except ImportError:
+    PANDAS_AVAILABLE = False
 from typing import Dict, List, Tuple
 from app.core.config import settings
 
@@ -168,10 +173,29 @@ def generate_sample(class_label: int) -> List[float]:
 
     return row
 
+def _write_dataset_csv(path, total_samples: int, class_ratios: Dict[int, float]):
+    rows = []
+    for class_id, ratio in class_ratios.items():
+        count = int(total_samples * ratio)
+        for _ in range(count):
+            rows.append(generate_sample(class_id) + [class_id])
+    rng = random.Random(42)
+    rng.shuffle(rows)
+
+    if PANDAS_AVAILABLE:
+        df = pd.DataFrame(rows, columns=FEATURE_COLUMNS + ["label"])
+        df.to_csv(path, index=False)
+    else:
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(FEATURE_COLUMNS + ["label"])
+            writer.writerows(rows)
+
+
 def generate_dataset_for_distribution(
     total_samples: int,
     class_ratios: Dict[int, float]
-) -> pd.DataFrame:
+):
     """Generates a DataFrame of samples with the specified class balance."""
     rows = []
     labels = []
@@ -197,63 +221,37 @@ def build_all_marketplace_datasets():
     market_dir.mkdir(parents=True, exist_ok=True)
 
     print("Generating Master Centralized Dataset (4,000 samples)...")
-    central_df = generate_dataset_for_distribution(
+    _write_dataset_csv(
+        proc_dir / "master_centralized_dataset.csv",
         4000,
         {0: 0.40, 1: 0.25, 2: 0.20, 3: 0.15}
     )
-    central_df.to_csv(proc_dir / "master_centralized_dataset.csv", index=False)
 
-    # 1. Marketplace A: Balanced IID (1,250 samples)
-    df_a = generate_dataset_for_distribution(
-        1250,
-        {0: 0.45, 1: 0.25, 2: 0.20, 3: 0.10}
-    )
     client_a_dir = market_dir / "marketplace_a"
     client_a_dir.mkdir(parents=True, exist_ok=True)
-    df_a.to_csv(client_a_dir / "local_dataset.csv", index=False)
+    _write_dataset_csv(client_a_dir / "local_dataset.csv", 1250, {0: 0.45, 1: 0.25, 2: 0.20, 3: 0.10})
 
-    # 2. Marketplace B: Ransomware-Heavy Non-IID (980 samples)
-    df_b = generate_dataset_for_distribution(
-        980,
-        {0: 0.20, 1: 0.55, 2: 0.15, 3: 0.10}
-    )
     client_b_dir = market_dir / "marketplace_b"
     client_b_dir.mkdir(parents=True, exist_ok=True)
-    df_b.to_csv(client_b_dir / "local_dataset.csv", index=False)
+    _write_dataset_csv(client_b_dir / "local_dataset.csv", 980, {0: 0.20, 1: 0.55, 2: 0.15, 3: 0.10})
 
-    # 3. Marketplace C: Benign-Heavy Non-IID (1,120 samples)
-    df_c = generate_dataset_for_distribution(
-        1120,
-        {0: 0.70, 1: 0.10, 2: 0.12, 3: 0.08}
-    )
     client_c_dir = market_dir / "marketplace_c"
     client_c_dir.mkdir(parents=True, exist_ok=True)
-    df_c.to_csv(client_c_dir / "local_dataset.csv", index=False)
+    _write_dataset_csv(client_c_dir / "local_dataset.csv", 1120, {0: 0.70, 1: 0.10, 2: 0.12, 3: 0.08})
 
-    # 4. Marketplace D: Other Malware Heavy (850 samples)
-    df_d = generate_dataset_for_distribution(
-        850,
-        {0: 0.30, 1: 0.15, 2: 0.45, 3: 0.10}
-    )
     client_d_dir = market_dir / "marketplace_d"
     client_d_dir.mkdir(parents=True, exist_ok=True)
-    df_d.to_csv(client_d_dir / "local_dataset.csv", index=False)
+    _write_dataset_csv(client_d_dir / "local_dataset.csv", 850, {0: 0.30, 1: 0.15, 2: 0.45, 3: 0.10})
 
-    # 5. Marketplace E: Extreme Skew Non-IID (1,040 samples)
-    df_e = generate_dataset_for_distribution(
-        1040,
-        {0: 0.50, 1: 0.20, 2: 0.15, 3: 0.15}
-    )
     client_e_dir = market_dir / "marketplace_e"
     client_e_dir.mkdir(parents=True, exist_ok=True)
-    df_e.to_csv(client_e_dir / "local_dataset.csv", index=False)
+    _write_dataset_csv(client_e_dir / "local_dataset.csv", 1040, {0: 0.50, 1: 0.20, 2: 0.15, 3: 0.15})
 
-    # Separate Held-Out Global Evaluation Test Set (600 samples)
-    eval_df = generate_dataset_for_distribution(
+    _write_dataset_csv(
+        proc_dir / "global_evaluation_test_set.csv",
         600,
         {0: 0.40, 1: 0.25, 2: 0.20, 3: 0.15}
     )
-    eval_df.to_csv(proc_dir / "global_evaluation_test_set.csv", index=False)
 
     print("All 5 Marketplace client datasets and Global Test Set generated successfully.")
 

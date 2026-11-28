@@ -2,7 +2,11 @@
  * Unified API Client for FedMalShield Ransomware Behavior Detection System.
  */
 
-const API_BASE = '/api';
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV
+    ? '/api'
+    : 'https://ransomware-behavior-detection1-back.vercel.app/api');
 
 export const getAuthToken = () => localStorage.getItem('fedmal_token');
 export const setAuthToken = (token) => localStorage.setItem('fedmal_token', token);
@@ -60,9 +64,15 @@ export const uploadApk = (file) => {
 
 export const analyzeApk = (apkId, simulateDynamic = true) => {
   const formData = new FormData();
-  formData.append('apk_id', apkId);
-  formData.append('simulate_dynamic', simulateDynamic);
+  formData.append('apk_id', String(apkId));
+  formData.append('simulate_dynamic', String(Boolean(simulateDynamic)));
   return request('/apk/analyze', { method: 'POST', body: formData });
+};
+
+export const analyzeSampleApk = (sampleKey, simulateDynamic = true) => {
+  const formData = new FormData();
+  formData.append('simulate_dynamic', String(Boolean(simulateDynamic)));
+  return request(`/apk/sample/${sampleKey}`, { method: 'POST', body: formData });
 };
 
 export const getApkHistory = () => request('/apk/history');
@@ -99,3 +109,24 @@ export const getReportDownloadUrl = (id) => `${API_BASE}/reports/download/${id}`
 
 // 8. System Diagnostics
 export const getSystemHealth = () => request('/health');
+
+// 9. Ransomware Simulation (CyberLab Integration)
+export const getSimulationStatus    = ()       => request('/simulation/status');
+export const setupSandbox           = (count)  => request('/simulation/sandbox/setup',   { method: 'POST', body: { file_count: count } });
+export const createBackup           = ()       => request('/simulation/backup/create',   { method: 'POST' });
+export const restoreBackup          = ()       => request('/simulation/backup/restore',  { method: 'POST' });
+export const launchAttack           = (mode, file_count) => request('/simulation/attack/launch', { method: 'POST', body: { mode, file_count } });
+export const decryptFiles           = ()       => request('/simulation/attack/decrypt',  { method: 'POST' });
+export const configureDefense       = (cfg)    => request('/simulation/defense/configure', { method: 'POST', body: cfg });
+export const getDefenseEvents       = ()       => request('/simulation/defense/events');
+export const getEntropyAnalysis     = ()       => request('/simulation/entropy');
+export const runForensicAnalysis    = ()       => request('/simulation/forensics/analyze', { method: 'POST' });
+export const getMemoryDump          = ()       => request('/simulation/forensics/memory-dump');
+export const getKeyStatus           = ()       => request('/simulation/key/status');
+export const rotateKey              = ()       => request('/simulation/key/rotate',       { method: 'POST' });
+export const toggleNetwork          = ()       => request('/simulation/network/toggle',   { method: 'POST' });
+export const getNetworkTraffic      = ()       => request('/simulation/network/traffic');
+export const runPentestScan         = ()       => request('/simulation/pentest/scan',     { method: 'POST' });
+export const exploitVuln            = (vuln_id) => request('/simulation/pentest/exploit', { method: 'POST', body: { vuln_id } });
+export const getSimTimeline         = ()       => request('/simulation/timeline');
+export const getSimMetrics          = ()       => request('/simulation/metrics');

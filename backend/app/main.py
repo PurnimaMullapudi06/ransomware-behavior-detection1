@@ -25,6 +25,7 @@ from app.api.threat_intelligence import router as threat_intel_router
 from app.api.model import router as model_router
 from app.api.reports import router as reports_router
 from app.api.system import router as system_router
+from app.api.simulation import router as simulation_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -47,7 +48,12 @@ app = FastAPI(
 # CORS Configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://ransomware-behavior-detection1.vercel.app",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -62,6 +68,7 @@ app.include_router(threat_intel_router, prefix=settings.API_PREFIX)
 app.include_router(model_router, prefix=settings.API_PREFIX)
 app.include_router(reports_router, prefix=settings.API_PREFIX)
 app.include_router(system_router, prefix=settings.API_PREFIX)
+app.include_router(simulation_router, prefix=settings.API_PREFIX)
 
 # Serve Frontend static assets if built
 frontend_dist = settings.BASE_DIR / "frontend" / "dist"

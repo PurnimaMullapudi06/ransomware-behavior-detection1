@@ -7,6 +7,7 @@ classification scoring, and analysis record management.
 import os
 import shutil
 import hashlib
+import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from sqlalchemy.orm import Session
@@ -32,9 +33,10 @@ async def upload_apk(
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename cannot be empty.")
 
+    safe_filename = os.path.basename(file.filename)
     target_dir = settings.UPLOADS_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
-    temp_file_path = target_dir / f"temp_{file.filename}"
+    temp_file_path = target_dir / f"temp_{uuid.uuid4().hex[:8]}_{safe_filename}"
 
     # Write file to disk and calculate SHA-256
     sha256_hash = hashlib.sha256()
@@ -47,7 +49,7 @@ async def upload_apk(
             file_size += len(chunk)
 
     file_sha256 = sha256_hash.hexdigest()
-    final_file_path = target_dir / f"{file_sha256}_{file.filename}"
+    final_file_path = target_dir / f"{file_sha256}_{safe_filename}"
 
     if os.path.exists(final_file_path):
         os.remove(temp_file_path)
@@ -57,10 +59,14 @@ async def upload_apk(
     # Check for existing upload
     existing_apk = db.query(APKUpload).filter(APKUpload.sha256 == file_sha256).first()
     if existing_apk:
+        if existing_apk.file_path != str(final_file_path):
+            existing_apk.file_path = str(final_file_path)
+            db.commit()
+            db.refresh(existing_apk)
         return existing_apk
 
     apk_record = APKUpload(
-        filename=file.filename,
+        filename=safe_filename,
         file_path=str(final_file_path),
         file_size_bytes=file_size,
         sha256=file_sha256,
@@ -91,7 +97,19 @@ def analyze_uploaded_apk(
         raise HTTPException(status_code=400, detail="APK physical file missing from storage.")
 
     # Execute full analysis engine
-    analysis_res = analyze_full_application_behavior(apk.file_path)
+    try:
+        analysis_res = analyze_full_application_behavior(
+            apk.file_path,
+            simulate_dynamic=simulate_dynamic
+        )
+    except ValueError as ve:
+        apk.status = "failed"
+        db.commit()
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        apk.status = "failed"
+        db.commit()
+        raise HTTPException(status_code=500, detail=f"APK analysis engine error: {str(exc)}")
 
     # Update APK metadata
     apk.package_name = analysis_res["package_name"]
@@ -130,9 +148,10 @@ def analyze_uploaded_apk(
     existing_analysis.analysis_type = analysis_res["analysis_type"]
 
     # Generate PDF Forensic Report
-    report_path = generate_pdf_report(analysis_res)
+    report_uuid = f"rep-{apk.sha256[:10]}-{uuid.uuid4().hex[:6]}"
+    report_path = generate_pdf_report(analysis_res, report_uuid=report_uuid)
     report_record = ReportRecord(
-        report_uuid=f"rep-{apk.sha256[:10]}",
+        report_uuid=report_uuid,
         apk_id=apk.id,
         title=f"Ransomware Forensic Report - {apk.package_name or apk.filename}",
         generated_by="Automated Federated Threat Defense Engine",
@@ -145,13 +164,16 @@ def analyze_uploaded_apk(
 
     db.commit()
     db.refresh(existing_analysis)
+    db.refresh(report_record)
 
     return {
         "id": existing_analysis.id,
         "apk_id": apk.id,
         "package_name": apk.package_name,
         "app_label": apk.app_label,
+        "target_sdk": apk.target_sdk,
         "sha256": apk.sha256,
+        "dex_classes_count": existing_analysis.dex_classes_count,
         "risk_score": existing_analysis.risk_score,
         "classification": existing_analysis.classification,
         "confidence": existing_analysis.confidence,
@@ -165,8 +187,61 @@ def analyze_uploaded_apk(
         "encryption_activity": existing_analysis.encryption_activity,
         "network_traffic": existing_analysis.network_traffic,
         "analysis_type": existing_analysis.analysis_type,
+        "report_id": report_record.id,
+        "report_uuid": report_record.report_uuid,
         "created_at": existing_analysis.created_at
     }
+
+
+SAMPLE_MAP = {
+    "wannalocker": "Android_WannaLocker_Payload.apk",
+    "police": "FederalPenalty_Locker.apk",
+    "calculator": "ScientificCalculator_v2.4.apk",
+}
+
+
+@router.post("/sample/{sample_key}", response_model=AnalysisResultResponse)
+def analyze_sample_apk(
+    sample_key: str,
+    simulate_dynamic: bool = Form(True),
+    db: Session = Depends(get_db)
+):
+    """
+    Loads a real built-in sample APK from datasets/raw/samples/, registers it if needed,
+    and executes the full analysis pipeline on it.
+    """
+    filename = SAMPLE_MAP.get(sample_key)
+    if not filename:
+        raise HTTPException(status_code=404, detail=f"Unknown sample key: {sample_key}")
+
+    sample_path = settings.DATASETS_DIR / "raw" / "samples" / filename
+    if not sample_path.exists():
+        raise HTTPException(status_code=404, detail=f"Sample APK file not found on disk: {sample_path}")
+
+    sha256_hash = hashlib.sha256()
+    with open(sample_path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            sha256_hash.update(chunk)
+    file_sha256 = sha256_hash.hexdigest()
+
+    apk = db.query(APKUpload).filter(APKUpload.sha256 == file_sha256).first()
+    if not apk:
+        apk = APKUpload(
+            filename=filename,
+            file_path=str(sample_path),
+            file_size_bytes=sample_path.stat().st_size,
+            sha256=file_sha256,
+            status="pending"
+        )
+        db.add(apk)
+        db.commit()
+        db.refresh(apk)
+    elif apk.file_path != str(sample_path):
+        apk.file_path = str(sample_path)
+        db.commit()
+        db.refresh(apk)
+
+    return analyze_uploaded_apk(apk_id=apk.id, simulate_dynamic=simulate_dynamic, db=db)
 
 @router.get("/history", response_model=List[APKUploadResponse])
 def get_apk_history(db: Session = Depends(get_db)):

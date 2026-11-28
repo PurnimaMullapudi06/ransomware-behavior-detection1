@@ -7,7 +7,12 @@ verifies parameter integrity, and manages model weight checkpoints.
 from typing import List, Tuple, Dict, Any, Optional
 import hashlib
 import numpy as np
-from flwr.common import NDArrays, Parameters, Scalar
+try:
+    from flwr.common import NDArrays, Parameters, Scalar
+except ImportError:
+    NDArrays = List[np.ndarray]
+    Parameters = Any
+    Scalar = Any
 
 def aggregate_fedavg(results: List[Tuple[NDArrays, int]]) -> NDArrays:
     """

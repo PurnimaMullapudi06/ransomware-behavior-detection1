@@ -21,31 +21,44 @@ export default function RansomwareClassificationPage({ selectedApk }) {
   const [currentId, setCurrentId] = useState(selectedApk?.apk_id || null);
   const [apkResult, setApkResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (selectedApk?.apk_id) {
+      setCurrentId(selectedApk.apk_id);
+    }
+  }, [selectedApk?.apk_id]);
 
   useEffect(() => {
     getApkHistory()
       .then((history) => {
-        setApks(history);
-        if (!currentId && history.length > 0) {
-          setCurrentId(history[0].id);
+        const list = Array.isArray(history) ? history : [];
+        setApks(list);
+        if (!currentId) {
+          const analyzed = list.find((a) => a.status === 'analyzed') || list[0];
+          if (analyzed) setCurrentId(analyzed.id);
         }
       })
-      .catch(() => {});
+      .catch((err) => setError(err.message || 'Unable to load APK history.'));
   }, []);
 
   useEffect(() => {
     if (currentId) {
       setLoading(true);
+      setError(null);
       getApkResult(currentId)
         .then(setApkResult)
-        .catch(() => {})
+        .catch((err) => {
+          setApkResult(null);
+          setError(err.message || 'No classification result available for this APK yet.');
+        })
         .finally(() => setLoading(false));
     }
   }, [currentId]);
 
-  const classification = apkResult?.classification || 'Ransomware';
-  const confidence = apkResult?.confidence || 0.96;
-  const riskScore = apkResult?.risk_score || 94.2;
+  const classification = apkResult?.classification || 'Unknown';
+  const confidence = apkResult?.confidence ?? 0;
+  const riskScore = apkResult?.risk_score ?? 0;
 
   const getVerdictTheme = () => {
     if (classification === 'Ransomware') {
@@ -131,114 +144,127 @@ export default function RansomwareClassificationPage({ selectedApk }) {
         )}
       </div>
 
-      {/* Main Classification Card */}
-      <div className={`p-6 rounded-2xl border ${theme.bg} ${theme.border} space-y-6 shadow-sm`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
-          <div className="flex items-start space-x-4">
-            <div className={`p-3.5 rounded-2xl ${theme.badgeBg} ${theme.textColor} shadow-xs shrink-0`}>
-              <Icon className="w-9 h-9" />
+      {error && (
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
+          {error}
+        </div>
+      )}
+
+      {!apkResult ? (
+        <div className="bg-white border border-slate-200 p-10 rounded-2xl shadow-sm text-center text-xs text-slate-500">
+          {loading
+            ? 'Loading classification verdict from backend...'
+            : 'No analyzed APK classification selected. Upload and analyze an APK in Android APK Analysis or choose an analyzed sample above.'}
+        </div>
+      ) : (
+        /* Main Classification Card */
+        <div className={`p-6 rounded-2xl border ${theme.bg} ${theme.border} space-y-6 shadow-sm`}>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+            <div className="flex items-start space-x-4">
+              <div className={`p-3.5 rounded-2xl ${theme.badgeBg} ${theme.textColor} shadow-xs shrink-0`}>
+                <Icon className="w-9 h-9" />
+              </div>
+
+              <div>
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs uppercase font-mono tracking-wider text-slate-500">Federated Classification</span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${theme.badgeBg} ${theme.badgeText}`}>
+                    {theme.riskLevel} RISK
+                  </span>
+                </div>
+                <h1 className="text-3xl font-black text-slate-900 mt-1 flex items-center gap-3 flex-wrap">
+                  <span>{classification.toUpperCase()}</span>
+                  <span className="text-sm font-medium text-slate-600 font-mono">
+                    ({Math.round(confidence * 1000) / 10}% Model Confidence)
+                  </span>
+                </h1>
+                <div className="text-xs text-slate-500 mt-1 font-mono">
+                  Target App: <span className="text-slate-800 font-semibold">{apkResult.package_name || 'N/A'}</span>
+                </div>
+              </div>
             </div>
 
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-xs uppercase font-mono tracking-wider text-slate-500">Federated Classification</span>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${theme.badgeBg} ${theme.badgeText}`}>
-                  {theme.riskLevel} RISK
-                </span>
+            <div className="flex items-center space-x-6 shrink-0">
+              <div className="text-right">
+                <div className="text-[11px] text-slate-500 uppercase font-mono">Risk Level Index</div>
+                <div className={`text-4xl font-black font-mono ${theme.riskColor}`}>
+                  {riskScore} <span className="text-xs text-slate-400">/ 100</span>
+                </div>
               </div>
-              <h1 className="text-3xl font-black text-slate-900 mt-1 flex items-center gap-3 flex-wrap">
-                <span>{classification.toUpperCase()}</span>
-                <span className="text-sm font-medium text-slate-600 font-mono">
-                  ({Math.round(confidence * 1000) / 10}% Model Confidence)
-                </span>
-              </h1>
-              <div className="text-xs text-slate-500 mt-1 font-mono">
-                Target App: <span className="text-slate-800 font-semibold">{apkResult?.package_name || 'com.android.security.patch.updater'}</span>
-              </div>
+
+              {apkResult.id && (
+                <a
+                  href={getReportDownloadUrl(apkResult.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center space-x-2 shadow-sm shadow-blue-600/20 transition"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Report</span>
+                </a>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center space-x-6 shrink-0">
-            <div className="text-right">
-              <div className="text-[11px] text-slate-500 uppercase font-mono">Risk Level Index</div>
-              <div className={`text-4xl font-black font-mono ${theme.riskColor}`}>
-                {riskScore} <span className="text-xs text-slate-400">/ 100</span>
+          {/* Detailed Application & Model Provenance */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <div className="text-slate-500 font-medium">Model Provenance</div>
+              <div className="font-mono text-blue-700 font-bold mt-1 truncate">
+                {apkResult.model_version}
               </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">FedAvg Aggregation</div>
             </div>
 
-            {apkResult?.id && (
-              <a
-                href={getReportDownloadUrl(apkResult.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center space-x-2 shadow-sm shadow-blue-600/20 transition"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Report</span>
-              </a>
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <div className="text-slate-500 font-medium">Cryptographic SHA-256</div>
+              <div className="font-mono text-slate-800 font-bold mt-1 truncate text-[11px]" title={apkResult.sha256 || ''}>
+                {apkResult.sha256 || 'N/A'}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">Verified Package Hash</div>
+            </div>
+
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <div className="text-slate-500 font-medium">Analysis Methodology</div>
+              <div className="font-mono text-slate-900 font-bold mt-1">
+                {apkResult.analysis_type || 'Static + Dynamic Telemetry'}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">Multi-source Fusion</div>
+            </div>
+
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <div className="text-slate-500 font-medium">Analysis Timestamp</div>
+              <div className="font-mono text-slate-800 font-bold mt-1">
+                {apkResult.created_at ? new Date(apkResult.created_at).toLocaleString() : 'N/A'}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">Recorded in SQLite Audit</div>
+            </div>
+          </div>
+
+          {/* Corroborating Forensic Evidence */}
+          <div className="space-y-3">
+            <div className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+              <Flame className="w-4 h-4 text-red-600" />
+              Detection Evidence &amp; Suspicious Activities
+            </div>
+
+            {apkResult.suspicious_indicators?.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {apkResult.suspicious_indicators.map((evidence, i) => (
+                  <div key={i} className="p-3 bg-white border border-slate-200 rounded-xl flex items-start space-x-2.5 text-xs text-slate-700 shadow-xs">
+                    <CheckCircle2 className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <span>{evidence}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-600">
+                No suspicious indicators flagged for this application.
+              </div>
             )}
           </div>
         </div>
-
-        {/* Detailed Application & Model Provenance */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-slate-500 font-medium">Model Provenance</div>
-            <div className="font-mono text-blue-700 font-bold mt-1 truncate">
-              {apkResult?.model_version || 'v1.0-GlobalFedAvg'}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">FedAvg Aggregation</div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-slate-500 font-medium">Cryptographic SHA-256</div>
-            <div className="font-mono text-slate-800 font-bold mt-1 truncate text-[11px]">
-              {apkResult?.sha256 || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Verified Package Hash</div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-slate-500 font-medium">Analysis Methodology</div>
-            <div className="font-mono text-slate-900 font-bold mt-1">
-              Static + Dynamic Telemetry
-            </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Multi-source Fusion</div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-slate-500 font-medium">Analysis Timestamp</div>
-            <div className="font-mono text-slate-800 font-bold mt-1">
-              {apkResult?.created_at ? new Date(apkResult.created_at).toLocaleString() : 'Just now'}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Recorded in SQLite Audit</div>
-          </div>
-        </div>
-
-        {/* Corroborating Forensic Evidence */}
-        <div className="space-y-3">
-          <div className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-            <Flame className="w-4 h-4 text-red-600" />
-            Detection Evidence &amp; Suspicious Activities
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {(apkResult?.suspicious_indicators || [
-              "Declared dangerous permission: BIND_DEVICE_ADMIN (enables device lock out)",
-              "Declared dangerous permission: SYSTEM_ALERT_WINDOW (creates untappable overlays)",
-              "Sensitive Dalvik API: Ljavax/crypto/Cipher;->getInstance (AES/DES symmetric encryption)",
-              "Sensitive Dalvik API: Ljava/io/File;->renameTo (Modifies extensions to .wncry)",
-              "Output byte entropy exceeds threshold (7.89/8.0 bits)",
-              "Automated mass file destruction system call pipeline (sys_write + sys_renameat)"
-            ]).map((evidence, i) => (
-              <div key={i} className="p-3 bg-white border border-slate-200 rounded-xl flex items-start space-x-2.5 text-xs text-slate-700 shadow-xs">
-                <CheckCircle2 className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                <span>{evidence}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

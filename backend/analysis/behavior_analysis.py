@@ -81,12 +81,13 @@ def extract_ml_feature_vector(
 
 def analyze_full_application_behavior(
     apk_path: str,
-    custom_telemetry: Dict[str, Any] = None
+    custom_telemetry: Dict[str, Any] = None,
+    simulate_dynamic: bool = True
 ) -> Dict[str, Any]:
     """
     Conducts holistic behavioral inspection on an APK.
-    Combines static parsing, dynamic execution analysis, network telemetry,
-    and formats evidence for threat intelligence dissemination.
+    Combines static parsing, optional dynamic execution analysis, network telemetry,
+    ML model inference, and formats evidence for threat intelligence dissemination.
     """
     # 1. Static Analysis
     static_results = parse_apk(apk_path)
@@ -94,11 +95,26 @@ def analyze_full_application_behavior(
     # 2. Dynamic Telemetry Analysis
     if custom_telemetry:
         dynamic_results = analyze_dynamic_telemetry(custom_telemetry)
-    else:
+        analysis_type = "Static + Custom Dynamic Telemetry"
+    elif simulate_dynamic:
         dynamic_results = simulate_dynamic_telemetry_for_features(
             static_results["permissions"],
             static_results["extracted_apis"]
         )
+        analysis_type = "Static + Dynamic Telemetry Fusion"
+    else:
+        dynamic_results = analyze_dynamic_telemetry({
+            "file_write_rate_per_sec": 0.0,
+            "files_renamed_count": 0,
+            "average_write_entropy": 4.0,
+            "system_calls": {},
+            "overlay_created": False,
+            "device_admin_locked": False,
+            "ransom_note_dropped": False,
+            "c2_beacons_count": 0,
+            "shadow_copy_tampered": False,
+        })
+        analysis_type = "Static Analysis Only"
 
     # 3. Network Traffic Analysis
     network_flows = []
@@ -172,13 +188,21 @@ def analyze_full_application_behavior(
         classification = "Benign"
         confidence = round(max(0.85, 1.0 - (composite_risk / 100.0)), 2)
 
-    # 7. Standardized Feature Vector
+    # 7. Standardized Feature Vector & ML Model Inference
     feature_vector = extract_ml_feature_vector(
         static_results["permissions"],
         static_results["extracted_apis"],
         dynamic_results,
         network_results
     )
+
+    ml_prediction = None
+    try:
+        from app.federated.training import federated_manager
+        from app.ml.classifier import predict_single_sample
+        ml_prediction = predict_single_sample(federated_manager.server.global_model, feature_vector)
+    except Exception:
+        ml_prediction = None
 
     return {
         "filename": static_results["filename"],
@@ -199,8 +223,9 @@ def analyze_full_application_behavior(
         "risk_score": composite_risk,
         "classification": classification,
         "confidence": confidence,
+        "ml_prediction": ml_prediction,
         "suspicious_indicators": suspicious_indicators,
         "mitre_techniques": mitre_techniques,
         "feature_vector": feature_vector,
-        "analysis_type": "Static + Dynamic Telemetry Fusion"
+        "analysis_type": analysis_type
     }

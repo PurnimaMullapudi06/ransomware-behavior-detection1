@@ -16,7 +16,8 @@ import {
   Radio,
   ExternalLink,
   Menu,
-  X
+  X,
+  FlaskConical
 } from 'lucide-react';
 import { getSystemHealth, removeAuthToken, getCurrentUser } from '../services/api';
 
@@ -29,6 +30,7 @@ const navItems = [
   { id: 'threat-intelligence', label: 'Threat Intelligence', icon: Share2, badge: 'P2P' },
   { id: 'models', label: 'Model Performance', icon: BarChart3 },
   { id: 'reports', label: 'Forensic Reports', icon: FileText },
+  { id: 'simulation', label: 'Ransomware Simulation', icon: FlaskConical, badge: 'Lab' },
   { id: 'settings', label: 'System Settings', icon: Settings },
   { id: 'auth', label: 'Authentication', icon: Lock }
 ];
@@ -36,15 +38,17 @@ const navItems = [
 export default function DashboardLayout({ currentTab, setCurrentTab, children }) {
   const [health, setHealth] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const user = getCurrentUser() || { username: 'analyst', role: 'Security Analyst', organization: 'Cyber Defense Lab' };
+  const user = getCurrentUser();
 
   useEffect(() => {
     getSystemHealth()
       .then(setHealth)
-      .catch(() => setHealth({ status: 'offline', participating_marketplaces: 5 }));
+      .catch(() => setHealth({ status: 'offline', participating_marketplaces: 0, active_global_model: null }));
 
     const interval = setInterval(() => {
-      getSystemHealth().then(setHealth).catch(() => {});
+      getSystemHealth()
+        .then(setHealth)
+        .catch(() => setHealth({ status: 'offline', participating_marketplaces: 0, active_global_model: null }));
     }, 15000);
     return () => clearInterval(interval);
   }, []);
@@ -153,11 +157,11 @@ export default function DashboardLayout({ currentTab, setCurrentTab, children })
           <div className="flex items-center justify-between pt-1">
             <div className="flex items-center space-x-2">
               <div className="w-8 h-8 rounded-full bg-blue-100 border border-blue-200 flex items-center justify-center font-bold text-xs text-blue-700">
-                {user.username.charAt(0).toUpperCase()}
+                {(user?.username || 'G').charAt(0).toUpperCase()}
               </div>
               <div className="text-left">
-                <div className="text-xs font-semibold text-slate-900 leading-tight">{user.username}</div>
-                <div className="text-[10px] text-slate-500">{user.role}</div>
+                <div className="text-xs font-semibold text-slate-900 leading-tight">{user?.username || 'Guest'}</div>
+                <div className="text-[10px] text-slate-500">{user?.role || 'Not Signed In'}</div>
               </div>
             </div>
             <button
@@ -191,17 +195,20 @@ export default function DashboardLayout({ currentTab, setCurrentTab, children })
           <div className="flex items-center space-x-4 shrink-0">
             {/* System Status Badges */}
             <div className="hidden md:flex items-center space-x-2">
-              <span className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-slate-700">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="font-mono text-emerald-700 font-bold">5 Marketplaces</span> Active
+              <span className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
+                <span className={`w-2 h-2 rounded-full ${health?.status === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
+                <span className="font-mono text-slate-900 font-bold">{health ? health.participating_marketplaces : '—'} Marketplaces</span>
               </span>
 
               <span className="text-xs px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-mono">
-                Model: <span className="text-blue-600 font-semibold">FedAvg-MLP v1.0</span>
+                Model: <span className="text-blue-600 font-semibold">{health?.active_global_model || 'Unavailable'}</span>
               </span>
 
               <span className="text-xs px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
-                Status: <span className="text-emerald-600 font-semibold">{health?.status || 'Online'}</span>
+                Status:{' '}
+                <span className={`font-semibold ${health?.status === 'online' ? 'text-emerald-600' : (health?.status === 'offline' ? 'text-red-600' : 'text-amber-600')}`}>
+                  {health?.status || 'Connecting...'}
+                </span>
               </span>
             </div>
           </div>

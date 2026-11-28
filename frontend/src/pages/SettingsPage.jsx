@@ -15,10 +15,12 @@ import { getSystemHealth, getCurrentUser } from '../services/api';
 
 export default function SettingsPage() {
   const [health, setHealth] = useState(null);
-  const user = getCurrentUser() || { username: 'analyst', role: 'Security Analyst', organization: 'Cyber Defense Lab' };
+  const user = getCurrentUser();
 
   useEffect(() => {
-    getSystemHealth().then(setHealth).catch(() => {});
+    getSystemHealth()
+      .then(setHealth)
+      .catch(() => setHealth({ status: 'offline', database_connected: false, participating_marketplaces: 0 }));
   }, []);
 
   return (
@@ -45,19 +47,21 @@ export default function SettingsPage() {
           <div className="space-y-3 text-xs">
             <div className="flex justify-between py-2 border-b border-slate-200 text-slate-700">
               <span className="text-slate-500">Authenticated Username:</span>
-              <span className="font-mono font-bold text-slate-900">{user.username}</span>
+              <span className="font-mono font-bold text-slate-900">{user?.username || 'Not signed in'}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-200 text-slate-700">
               <span className="text-slate-500">Security Clearance / Role:</span>
-              <span className="font-mono font-semibold text-blue-700">{user.role || 'Senior Threat Analyst'}</span>
+              <span className="font-mono font-semibold text-blue-700">{user?.role || '—'}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-200 text-slate-700">
               <span className="text-slate-500">Assigned Organization:</span>
-              <span className="text-slate-800 font-medium">{user.organization || 'Android Security Research Operations'}</span>
+              <span className="text-slate-800 font-medium">{user?.organization || '—'}</span>
             </div>
             <div className="flex justify-between py-2 text-slate-700">
-              <span className="text-slate-500">Access Permissions:</span>
-              <span className="text-emerald-600 font-bold">Full FL Orchestrator Access</span>
+              <span className="text-slate-500">Session Status:</span>
+              <span className={`font-bold ${user ? 'text-emerald-600' : 'text-amber-600'}`}>
+                {user ? 'Authenticated Session Active' : 'Guest / Unauthenticated'}
+              </span>
             </div>
           </div>
         </div>
@@ -72,22 +76,24 @@ export default function SettingsPage() {
           <div className="space-y-3 text-xs">
             <div className="flex justify-between py-2 border-b border-slate-200 text-slate-700">
               <span className="text-slate-500">Backend API Status:</span>
-              <span className="text-emerald-600 font-bold flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                {health?.status ? health.status.toUpperCase() : 'ONLINE'}
+              <span className={`font-bold flex items-center gap-1.5 ${health?.status === 'online' ? 'text-emerald-600' : (health?.status === 'offline' ? 'text-red-600' : 'text-amber-600')}`}>
+                <span className={`w-2 h-2 rounded-full ${health?.status === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`}></span>
+                {health?.status ? health.status.toUpperCase() : 'CHECKING...'}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-200 text-slate-700">
               <span className="text-slate-500">SQLAlchemy SQLite Engine:</span>
-              <span className="text-emerald-600 font-bold">Connected (Active Thread Pool)</span>
+              <span className={`font-bold ${health?.database_connected ? 'text-emerald-600' : 'text-slate-500'}`}>
+                {health ? (health.database_connected ? 'Connected' : 'Disconnected') : 'Checking...'}
+              </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-200 text-slate-700">
               <span className="text-slate-500">Participating Marketplaces:</span>
-              <span className="font-mono font-bold text-slate-900">{health?.participating_marketplaces || 5} Node Clients</span>
+              <span className="font-mono font-bold text-slate-900">{health ? `${health.participating_marketplaces} Node Clients` : '—'}</span>
             </div>
             <div className="flex justify-between py-2 text-slate-700">
-              <span className="text-slate-500">Flower FL Simulation Engine:</span>
-              <span className="text-blue-700 font-mono font-bold">flwr v1.43.0 + PyTorch 2.15</span>
+              <span className="text-slate-500">Active Global Model:</span>
+              <span className="text-blue-700 font-mono font-bold">{health?.active_global_model || 'Unavailable'}</span>
             </div>
           </div>
         </div>

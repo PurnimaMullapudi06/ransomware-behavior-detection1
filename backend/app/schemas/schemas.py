@@ -53,7 +53,9 @@ class AnalysisResultResponse(BaseModel):
     apk_id: int
     package_name: Optional[str] = None
     app_label: Optional[str] = None
+    target_sdk: Optional[int] = None
     sha256: Optional[str] = None
+    dex_classes_count: Optional[int] = 0
     risk_score: float
     classification: str
     confidence: float
@@ -67,6 +69,8 @@ class AnalysisResultResponse(BaseModel):
     encryption_activity: Dict[str, Any] = {}
     network_traffic: Dict[str, Any] = {}
     analysis_type: str
+    report_id: Optional[int] = None
+    report_uuid: Optional[str] = None
     created_at: datetime
 
     class Config:
@@ -99,7 +103,7 @@ class MarketplaceClientSchema(BaseModel):
 
 class FederatedStartRequest(BaseModel):
     rounds: int = Field(default=3, ge=1, le=20)
-    distribution_mode: str = Field(default="IID", pattern="^(IID|Non-IID)$")
+    distribution_mode: str = Field(default="IID", pattern="^(IID|Non-IID)$")  
     strategy: str = Field(default="FedAvg")
     participating_clients: Optional[List[str]] = None
     local_epochs: int = Field(default=2, ge=1, le=10)

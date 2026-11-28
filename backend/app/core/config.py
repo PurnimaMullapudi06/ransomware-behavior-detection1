@@ -17,10 +17,17 @@ for p in [str(BASE_DIR), str(BACKEND_DIR)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-DATASETS_DIR = BASE_DIR / "datasets"
-MODELS_DIR = BASE_DIR / "models" / "saved"
-REPORTS_DIR = BASE_DIR / "reports" / "generated"
-UPLOADS_DIR = BASE_DIR / "datasets" / "raw" / "uploads"
+IS_VERCEL = os.getenv("VERCEL") == "1"
+RUNTIME_WRITABLE_DIR = Path("/tmp/ransomware_detection") if IS_VERCEL else BASE_DIR
+
+DATASETS_DIR = (
+    (BASE_DIR / "datasets")
+    if (BASE_DIR / "datasets").exists()
+    else (BACKEND_DIR / "datasets")
+)
+MODELS_DIR = (RUNTIME_WRITABLE_DIR / "models" / "saved") if IS_VERCEL else (BASE_DIR / "models" / "saved")
+REPORTS_DIR = (RUNTIME_WRITABLE_DIR / "reports" / "generated") if IS_VERCEL else (BASE_DIR / "reports" / "generated")
+UPLOADS_DIR = (RUNTIME_WRITABLE_DIR / "uploads") if IS_VERCEL else (BASE_DIR / "datasets" / "raw" / "uploads")
 
 # Ensure runtime directories exist
 for directory in [MODELS_DIR, REPORTS_DIR, UPLOADS_DIR]:
@@ -48,7 +55,9 @@ class Settings:
     # Database
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        f"sqlite:///{BACKEND_DIR / 'app' / 'database' / 'ransomware_intelligence.db'}"
+        f"sqlite:///{RUNTIME_WRITABLE_DIR / 'ransomware_intelligence.db'}"
+        if IS_VERCEL
+        else f"sqlite:///{BACKEND_DIR / 'app' / 'database' / 'ransomware_intelligence.db'}"
     )
 
     # Classification Classes

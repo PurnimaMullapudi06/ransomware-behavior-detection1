@@ -10,6 +10,7 @@ import ThreatIntelligencePage from './pages/ThreatIntelligencePage';
 import ModelPerformancePage from './pages/ModelPerformancePage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
+import SimulationPage from './pages/SimulationPage';
 import { getCurrentUser } from './services/api';
 
 export default function App() {
@@ -57,6 +58,9 @@ export default function App() {
       )}
       {currentTab === 'settings' && (
         <SettingsPage />
+      )}
+      {currentTab === 'simulation' && (
+        <SimulationPage />
       )}
     </DashboardLayout>
   );
